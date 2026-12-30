@@ -275,4 +275,22 @@
     font-weight: 600;
   }
 </style>
+<script src="{% static 'js/fit-images.js' %}"></script>
+<script>
+  (function () {
+    var input = document.querySelector('.pl-settings-form input[type="file"]');
+    if (!input) return;
+    input.addEventListener('change', function () {
+      if (!input.files.length) return;
+      plFitImages(input.files).then(function (photos) {
+        var data = new DataTransfer();
+        data.items.add(photos[0]);
+        input.files = data.files;
+      }).catch(function (err) {
+        input.value = '';
+        alert(err.message);
+      });
+    });
+  })();
+</script>
 {% endblock content %}

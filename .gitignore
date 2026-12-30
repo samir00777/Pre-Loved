@@ -37,3 +37,9 @@ staticfiles/
 *~
 .DS_Store
 Thumbs.db
+
+# Database export used when moving data to Postgres
+data.json
+
+# Vercel CLI
+.vercel/

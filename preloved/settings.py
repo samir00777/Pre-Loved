@@ -11,10 +11,9 @@ https://docs.djangoproject.com/en/2.2/ref/settings/
 """
 
 import os
-try:
-    import django_heroku
-except ImportError:
-    django_heroku = None
+
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,13 +32,25 @@ if os.path.exists(_env_path):
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/2.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = '+$#4m3n(oz_n#ip-3bpl5g5ew7)v$gq66rwhgz(dune&0(2!)g'
+# Off unless explicitly enabled, so a deployment can never expose debug pages by accident.
+DEBUG = os.environ.get('DEBUG', 'False').strip().lower() in ('1', 'true', 'yes', 'on')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+SECRET_KEY = os.environ.get('SECRET_KEY', '')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('Set the SECRET_KEY environment variable.')
+    SECRET_KEY = 'insecure-local-development-key'
 
-ALLOWED_HOSTS = ['*']
+# Extra domains (e.g. a custom domain) go in ALLOWED_HOSTS, comma separated.
+ALLOWED_HOSTS = ['.vercel.app', 'localhost', '127.0.0.1'] + [
+    h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()
+]
+
+if not DEBUG:
+    # Vercel terminates HTTPS and forwards the original scheme in this header.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -103,25 +114,20 @@ WSGI_APPLICATION = 'preloved.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/2.2/ref/settings/#databases
 
-"""PostgreSQL DB"""
-# DATABASES = {
-#     'default': {
-#         'NAME': 'ClassifiedAdsDB',
-#         'ENGINE': 'django.db.backends.postgresql_psycopg2',
-#         'USER': 'postgres',
-#         'PASSWORD': 'admin123',
-#         'HOST': 'localhost',
-#     }
-# }
-
-"""SQLite DB"""
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
+# DATABASE_URL (Postgres) is used when set; local development falls back to SQLite.
+if os.environ.get('DATABASE_URL'):
+    DATABASES = {'default': dj_database_url.config()}
+    # Hosted Postgres poolers (Neon, Supabase) do not support server-side cursors.
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+elif DEBUG:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
+        }
     }
-}
-
+else:
+    raise ImproperlyConfigured('Set the DATABASE_URL environment variable to a Postgres database.')
 
 
 # Password validation
@@ -169,7 +175,21 @@ STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 # Location that holds user-uploaded files.
 MEDIA_ROOT = os.path.join(BASE_DIR, 'static/images')
 # URL that handles the media files served from MEDIA_ROOT. 
-MEDIA_URL = '/images/'
+# In production the photos already in static/images are served as static files.
+MEDIA_URL = '/images/' if DEBUG else '/static/images/'
+
+# New uploads go to Cloudinary when CLOUDINARY_URL is set, because Vercel has no
+# persistent disk. Without it, uploads are saved in MEDIA_ROOT.
+STORAGES = {
+    'default': {
+        'BACKEND': 'preloved.storage.CloudinaryUploadStorage'
+        if os.environ.get('CLOUDINARY_URL')
+        else 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+    },
+}
 
 # DJ_DEBUG_TOOLBAR
 INTERNAL_IPS = [
@@ -192,12 +212,6 @@ CKEDITOR_CONFIGS = {
         'width': 'auto',
     }
 }
-
-if django_heroku:
-    try:
-        django_heroku.settings(locals())
-    except Exception:
-        pass
 
 # Email Configuration (Gmail SMTP)
 EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')

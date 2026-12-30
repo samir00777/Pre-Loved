@@ -5,14 +5,18 @@ from django.dispatch import receiver
 
 # Create profile signal
 @receiver(post_save, sender=User)
-def create_profile(sender, instance, created, **kwargs):
+def create_profile(sender, instance, created, raw=False, **kwargs):
+    if raw:  # loaddata brings its own Author rows
+        return
     if not instance.is_superuser:
         if created:
             Author.objects.create(user=instance)
 
 # Save profile signal
 @receiver(post_save, sender=User)
-def save_profile(sender, instance, **kwargs):
+def save_profile(sender, instance, raw=False, **kwargs):
+    if raw:
+        return
     if not instance.is_superuser:
         instance.author.save()
         

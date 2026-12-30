@@ -792,6 +792,7 @@
 <!-- End Content -->
 
 <!-- Dynamic Categories & Partition Definitions JavaScript -->
+<script src="{% static 'js/fit-images.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const categoriesData = {{ categories_json|safe }};
@@ -2291,7 +2292,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const submitBtn = document.getElementById('submitAdBtn');
   const alertContainer = document.getElementById('form-alert-container');
 
-  submitBtn.addEventListener('click', function (e) {
+  submitBtn.addEventListener('click', async function (e) {
     e.preventDefault();
     alertContainer.innerHTML = '';
     let isValid = true;
@@ -2425,14 +2426,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
     formData.append('extra_details', JSON.stringify(extraDetails));
 
-    // Append Images
-    formData.append('length', selectedFiles.length);
-    for (let i = 0; i < selectedFiles.length; i++) {
-      formData.append('images' + i, selectedFiles[i]);
-    }
-
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm mr-2" role="status" aria-hidden="true"></span> Posting Your Ad...';
+
+    // Append Images (shrunk if needed to fit the server's request size limit)
+    let photos;
+    try {
+      photos = await plFitImages(selectedFiles);
+    } catch (err) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="lni-check-mark-circle mr-1"></i> Post Ad Now';
+      photoMsg.innerHTML = '<div class="alert alert-danger py-1 px-2"></div>';
+      photoMsg.firstChild.textContent = err.message;
+      return;
+    }
+    formData.append('length', photos.length);
+    for (let i = 0; i < photos.length; i++) {
+      formData.append('images' + i, photos[i]);
+    }
 
     $.ajax({
       type: 'POST',

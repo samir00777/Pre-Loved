@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "preloved/wsgi.py": {
+      "excludeFiles": "{static/**,staticfiles/**,docs/**,db.sqlite3}"
+    }
+  }
+}

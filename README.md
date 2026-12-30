@@ -266,6 +266,29 @@ http://127.0.0.1:8000/
 
 ---
 
+## Deploy on Vercel
+
+Vercel detects Django, installs `requirements.txt`, runs `collectstatic` and serves `static/` from its CDN.
+
+1. Create a Postgres database (for example Neon, from the Vercel **Storage** tab) and a free Cloudinary account for photo uploads.
+2. In Vercel choose **Add New > Project** and import this GitHub repository. Deploy through GitHub: the CLI has a 100 MB upload limit on the Hobby plan, and `static/` is larger than that.
+3. Add the environment variables listed in `.env.example`. `SECRET_KEY`, `DATABASE_URL` and `CLOUDINARY_URL` are needed; do not set `DEBUG`.
+4. Create the tables, and optionally copy your local data, from your computer (PowerShell):
+
+```powershell
+# Export local SQLite data (run this before setting DATABASE_URL)
+python -X utf8 manage.py dumpdata --exclude contenttypes --exclude auth.permission --exclude sessions --exclude admin.logentry -o data.json
+
+# Point this terminal at the hosted database
+$env:DATABASE_URL = "postgresql://..."
+python manage.py migrate
+python -X utf8 manage.py loaddata data.json
+```
+
+`data.json` contains user accounts, so never commit it. Run `python manage.py migrate` against the hosted database again whenever you add migrations.
+
+---
+
 ## Security Hardening Details
 
 1. **Stored XSS Sanitization**:
